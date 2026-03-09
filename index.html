@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sigilo</title>
+  <style>
+    body{margin:0;background:#000;color:#eee;min-height:100vh;padding:1rem;font-family:Arial;text-align:center}
+    h1{color:#d4af37;font-size:2.5rem;margin:.5rem 0}
+    input,button{width:100%;max-width:360px;padding:.8rem;margin:.5rem 0;font-size:1.2rem;border-radius:8px;border:none}
+    button{background:#c00;color:#fff;cursor:pointer;min-height:48px}
+    button:active{background:#900}
+    .card{background:#111;border:2px solid #c00;border-radius:8px;padding:1rem;margin:1rem 0;font-size:1.2rem;display:none}
+    .card.show{display:block}
+    .phs-btn{background:#222;color:#d4af37;padding:1.2rem;margin:.8rem 0;border-radius:8px;font-size:1.4rem;cursor:pointer;width:100%;max-width:360px}
+    #cam{display:none;margin:1rem 0;width:100%;max-width:360px}
+    video,canvas{width:100%;border:2px solid #c00;border-radius:8px}
+    #gal{margin-top:1rem}
+    .m{margin:1rem 0}
+    .m img,.m video{max-width:100%;border-radius:6px}
+  </style>
+</head>
+<body>
+
+<div id="login">
+  <h1>Sigilo</h1>
+  <input type="password" id="p" placeholder="Senha">
+  <button onclick="login()">Entrar</button>
+</div>
+
+<div id="consent" style="display:none">
+  <h2>Sigilo</h2>
+  <p style="font-size:1.1rem;line-height:1.5;max-width:90%">
+    Putaria sem censura: pau duro na câmera, buceta pingando, gozo jorrando, rola no cu, língua no cu, suruba, gozo na cara. Toque encharca calcinha, tapa marca, humilhação faz gozar forte. Só entra se quiser ser usado, filmado, fodido.
+  </p>
+  <p>Autoriza?</p>
+  <button onclick="consent(true)">SIM, quero ser puta</button>
+  <button onclick="consent(false)">NÃO</button>
+</div>
+
+<div id="game" style="display:none">
+  <h1>Sigilo</h1>
+  <p id="sigilos">Sigilos: 3</p>
+  <div id="partner">
+    <input id="name" placeholder="Nome dela">
+    <button onclick="start()">Começar</button>
+  </div>
+  <div id="phases"></div>
+  <div id="cards"></div>
+  <div id="cam" style="display:none">
+    <video id="video" autoplay playsinline muted></video>
+    <button onclick="snap()">Foto</button>
+    <button onclick="startRec()">Gravar</button>
+    <button onclick="stopRec()">Parar</button>
+  </div>
+  <div id="gallery"><h3>Mídias</h3></div>
+</div>
+
+<script>
+let sigilos=3,phase=-1,card=0,partner="",stream=null,recorder=null,chunks=[];
+const phases=[
+  { b: "Soft", c: ["Posição preferida e por quê?", "Quantas vezes fodeu?", "Cheiro que te deixa louco?", "Filma nude? Quantas?", "Como se sentiria enviando nude total?"] },
+  { b: "Médio", c: ["Descreva buceta/pau agora.", "Já rolou ménage/suruba?", "Aguenta sorrindo ou soca firme?", "Envie nude parcial agora.", "Aperte pau/buceta por cima da roupa – 30s."] },
+  { b: "Animal", c: ["Foda mais nojenta.", "Grave self chupando/lambendo cu – 1min.", "Vídeo hardcore.", "Manda msg pro flerte contando.", "Grave semi-nus com toque – 5min."] }
+];
+
+function login() {
+  if (document.getElementById("p").value === "D4") {
+    document.getElementById("login").style.display = "none";
+    document.getElementById("consent").style.display = "block";
+  } else {
+    alert("Senha errada");
+  }
+}
+
+function consent(ok) {
+  if (!ok) return alert("Sem sim, sem jogo");
+  document.getElementById("consent").style.display = "none";
+  document.getElementById("game").style.display = "block";
+  document.getElementById("partner").style.display = "block";
+}
+
+function start() {
+  partner = document.getElementById("name").value.trim() || "Ela";
+  document.getElementById("partner").innerHTML = `<h3>${partner}</h3>`;
+  renderPhases();
+  loadGallery();
+}
+
+function renderPhases() {
+  const c = document.getElementById("phases");
+  c.innerHTML = "";
+  phases.forEach((p, i) => {
+    if (i <= phase + 1) {
+      const b = document.createElement("div");
+      b.className = "phs-btn";
+      b.textContent = p.b;
+      b.onclick = () => startPhase(i);
+      c.appendChild(b);
+    }
+  });
+}
+
+function startPhase(i) {
+  if (i > phase + 1) return;
+  phase = i;
+  card = 0;
+  document.getElementById("cards").innerHTML = "";
+  showCard(0);
+  renderPhases();
+}
+
+function showCard(i) {
+  const c = document.getElementById("cards");
+  const t = phases[phase].c[i];
+  const d = document.createElement("div");
+  d.className = "card show";
+  d.innerHTML = `Carta \( {i+1}<br> \){t}<br><button onclick="nextCard(${i})">Prosseguir</button> <button onclick="sigilo()">Sigilo</button>`;
+  c.appendChild(d);
+  if (/envie|grave|foto|vídeo/i.test(t)) openCamera();
+}
+
+function nextCard(i) {
+  document.querySelector(".card.show").remove();
+  card = i + 1;
+  if (card < phases[phase].c.length) showCard(card);
+  else alert("Fase ok");
+}
+
+function sigilo() {
+  if (sigilos <= 0) return alert("Zerou");
+  sigilos--;
+  document.getElementById("s").textContent = `Sigilos: ${sigilos}`;
+  alert("Sigilo usado");
+}
+
+async function openCamera() {
+  document.getElementById("cam").style.display = "block";
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    document.getElementById("video").srcObject = stream;
+  } catch (e) {
+    alert("Câmera erro: " + e.message);
+  }
+}
+
+function snap() {
+  const v = document.getElementById("video");
+  const c = document.createElement("canvas");
+  c.width = v.videoWidth;
+  c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0);
+  saveMedia("foto", c.toDataURL("image/jpeg"));
+}
+
+function startRec() {
+  if (!stream) return alert("Câmera off");
+  chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.start();
+}
+
+function stopRec() {
+  if (recorder) {
+    recorder.stop();
+    recorder.onstop = () => {
+      const b = new Blob(chunks, { type: "video/webm" });
+      saveMedia("video", URL.createObjectURL(b));
+    };
+  }
+}
+
+function saveMedia(t, d) {
+  let m = JSON.parse(localStorage.getItem(`m_${partner}`) || "[]");
+  m.push({ t, d, time: new Date().toLocaleTimeString() });
+  localStorage.setItem(`m_${partner}`, JSON.stringify(m));
+  loadGallery();
+}
+
+function loadGallery() {
+  const g = document.getElementById("gal");
+  g.innerHTML = "<h3>Mídias com " + partner + "</h3>";
+  const m = JSON.parse(localStorage.getItem(`m_${partner}`) || "[]");
+  m.forEach(i => {
+    const d = document.createElement("div");
+    d.className = "m";
+    d.innerHTML = `<small>${i.time}</small>`;
+    if (i.t == "foto") {
+      const img = document.createElement("img");
+      img.src = i.d;
+      d.appendChild(img);
+    } else {
+      const v = document.createElement("video");
+      v.src = i.d;
+      v.controls = true;
+      d.appendChild(v);
+    }
+    g.appendChild(d);
+  });
+}
+</script>
+</body>
+</html>
